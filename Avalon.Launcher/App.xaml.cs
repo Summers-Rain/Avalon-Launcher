@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Diagnostics;
 using System.IO;
+using System.Threading;
 using System.Windows;
 using Microsoft.Win32;
 
@@ -10,7 +11,9 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
-        if (EnsureInstalledInChosenFolder())
+        CleanupPreviousExeIfRequested(e.Args);
+
+        if (EnsureMovedToChosenFolder())
         {
             Shutdown();
             return;
@@ -20,7 +23,33 @@ public partial class App : Application
         base.OnStartup(e);
     }
 
-    private static bool EnsureInstalledInChosenFolder()
+    private static void CleanupPreviousExeIfRequested(string[] args)
+    {
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], "--cleanup-old", StringComparison.OrdinalIgnoreCase))
+            {
+                var oldExe = args[i + 1];
+                if (string.IsNullOrWhiteSpace(oldExe) || !File.Exists(oldExe)) return;
+
+                for (int attempt = 0; attempt < 15; attempt++)
+                {
+                    try
+                    {
+                        File.Delete(oldExe);
+                        break;
+                    }
+                    catch
+                    {
+                        Thread.Sleep(200);
+                    }
+                }
+                return;
+            }
+        }
+    }
+
+    private static bool EnsureMovedToChosenFolder()
     {
         try
         {
@@ -28,7 +57,6 @@ public partial class App : Application
             if (string.IsNullOrWhiteSpace(currentExe) || !File.Exists(currentExe))
                 return false;
 
-            // Skip during local dotnet run / Visual Studio debug builds
             if (currentExe.Contains(@"\bin\", StringComparison.OrdinalIgnoreCase))
                 return false;
 
@@ -41,15 +69,12 @@ public partial class App : Application
 
             var dialog = new OpenFolderDialog
             {
-                Title = "Choose where to install Avalon Launcher (an 'Avalon Launcher' folder will be created there)",
+                Title = "Choose where to move Avalon Launcher (an 'Avalon Launcher' folder will be created there)",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
             };
 
             if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.FolderName))
-            {
-                // Player cancelled the folder picker — run from current location without relocating
                 return false;
-            }
 
             var targetDir = Path.Combine(dialog.FolderName, "Avalon Launcher");
             var targetExe = Path.Combine(targetDir, "Avalon.Launcher.exe");
@@ -62,11 +87,14 @@ public partial class App : Application
 
             CreateDesktopShortcut(targetExe);
 
-            Process.Start(new ProcessStartInfo(targetExe)
+            var psi = new ProcessStartInfo(targetExe)
             {
                 WorkingDirectory = targetDir,
                 UseShellExecute = true
-            });
+            };
+            psi.ArgumentList.Add("--cleanup-old");
+            psi.ArgumentList.Add(currentExe);
+            Process.Start(psi);
 
             return true;
         }
