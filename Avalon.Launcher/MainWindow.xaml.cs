@@ -117,6 +117,7 @@ public partial class MainWindow : Window
             if (stExe is null)
             {
                 DownloadStatusText.Text = "MISSING EXECUTABLE";
+                ConfigureBorderlessFullscreen();
                 InstallationStatusText.Text = "SkyrimTogether.exe missing (click UPDATE)";
                 UpdateButton.Background = new SolidColorBrush(Color.FromRgb(40, 105, 181)); UpdateButton.BorderBrush = new SolidColorBrush(Color.FromRgb(112, 175, 255)); UpdateButton.Foreground = Brushes.White;
                 InstallationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(240, 198, 116));
@@ -320,6 +321,7 @@ public partial class MainWindow : Window
             {
                 await _deploymentService.CleanupAsync();
                 MessageBox.Show(
+                    ConfigureBorderlessFullscreen();
                     "SkyrimTogether.exe was not found in the deployed modpack. Please click UPDATE first.",
                     "Avalon Launcher",
                     MessageBoxButton.OK,
@@ -338,8 +340,7 @@ public partial class MainWindow : Window
                 UseShellExecute = true
             };
 
-            using var gameProc = ConfigureBorderlessFullscreen();
-            Process.Start(startInfo);
+            using var gameProc = Process.Start(startInfo);
             if (gameProc is not null)
             {
                 PauseLauncherMusic();
@@ -630,8 +631,7 @@ public partial class MainWindow : Window
         _sfxPlayer.Play();
     }
 
-    private void DiscordButton_Click(object sender, RoutedEventArgs e) => ConfigureBorderlessFullscreen();
-            Process.Start(new ProcessStartInfo("https://discord.gg/WQqep2eVRM") { UseShellExecute = true });
+    private void DiscordButton_Click(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo("https://discord.gg/WQqep2eVRM") { UseShellExecute = true });
 
     private static string GetManifestStampPath() =>
         Path.Combine(LauncherSettings.InstallDirectory, ".avalon_manifest.sha256");
@@ -676,7 +676,6 @@ public partial class MainWindow : Window
             int height = (int)Math.Round(SystemParameters.PrimaryScreenHeight);
             if (width <= 0 || height <= 0) return;
 
-            // 1. Update Documents\My Games\Skyrim Special Edition\SkyrimPrefs.ini
             var prefsDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                 "My Games",
@@ -697,7 +696,6 @@ public partial class MainWindow : Window
             content = SetIniKey(content, "Display", "iSize H", height.ToString());
             File.WriteAllText(prefsPath, content);
 
-            // 2. Uncomment & set Fullscreen=false, Borderless=true, Resolution=WxH in any SSEDisplayTweaks.ini under InstallDirectory
             if (Directory.Exists(LauncherSettings.InstallDirectory))
             {
                 foreach (var tweaksPath in Directory.GetFiles(LauncherSettings.InstallDirectory, "SSEDisplayTweaks.ini", SearchOption.AllDirectories))
