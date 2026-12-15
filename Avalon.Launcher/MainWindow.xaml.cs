@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using System.Text.RegularExpressions;
+using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -337,7 +338,8 @@ public partial class MainWindow : Window
                 UseShellExecute = true
             };
 
-            using var gameProc = Process.Start(startInfo);
+            using var gameProc = ConfigureBorderlessFullscreen();
+            Process.Start(startInfo);
             if (gameProc is not null)
             {
                 PauseLauncherMusic();
@@ -628,7 +630,8 @@ public partial class MainWindow : Window
         _sfxPlayer.Play();
     }
 
-    private void DiscordButton_Click(object sender, RoutedEventArgs e) => Process.Start(new ProcessStartInfo("https://discord.gg/WQqep2eVRM") { UseShellExecute = true });
+    private void DiscordButton_Click(object sender, RoutedEventArgs e) => ConfigureBorderlessFullscreen();
+            Process.Start(new ProcessStartInfo("https://discord.gg/WQqep2eVRM") { UseShellExecute = true });
 
     private static string GetManifestStampPath() =>
         Path.Combine(LauncherSettings.InstallDirectory, ".avalon_manifest.sha256");
@@ -663,5 +666,63 @@ public partial class MainWindow : Window
             File.WriteAllText(GetManifestStampPath(), serverFingerprint);
         }
         catch { }
+    }
+
+    private static void ConfigureBorderlessFullscreen()
+    {
+        try
+        {
+            int width = (int)Math.Round(SystemParameters.PrimaryScreenWidth);
+            int height = (int)Math.Round(SystemParameters.PrimaryScreenHeight);
+            if (width <= 0 || height <= 0) return;
+
+            // 1. Update Documents\My Games\Skyrim Special Edition\SkyrimPrefs.ini
+            var prefsDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                "My Games",
+                "Skyrim Special Edition");
+            Directory.CreateDirectory(prefsDir);
+
+            var prefsPath = Path.Combine(prefsDir, "SkyrimPrefs.ini");
+            var content = File.Exists(prefsPath)
+                ? File.ReadAllText(prefsPath)
+                : "[Display]\r\n";
+
+            if (!Regex.IsMatch(content, @"(?im)^\[Display\]\s*$"))
+                content = "[Display]\r\n" + content;
+
+            content = SetIniKey(content, "Display", "bBorderless", "1");
+            content = SetIniKey(content, "Display", "bFull Screen", "0");
+            content = SetIniKey(content, "Display", "iSize W", width.ToString());
+            content = SetIniKey(content, "Display", "iSize H", height.ToString());
+            File.WriteAllText(prefsPath, content);
+
+            // 2. Uncomment & set Fullscreen=false, Borderless=true, Resolution=WxH in any SSEDisplayTweaks.ini under InstallDirectory
+            if (Directory.Exists(LauncherSettings.InstallDirectory))
+            {
+                foreach (var tweaksPath in Directory.GetFiles(LauncherSettings.InstallDirectory, "SSEDisplayTweaks.ini", SearchOption.AllDirectories))
+                {
+                    var tweaks = File.ReadAllText(tweaksPath);
+                    tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Fullscreen\s*=.*$", "Fullscreen=false");
+                    tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Borderless\s*=.*$", "Borderless=true");
+                    tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Resolution\s*=.*$", $"Resolution={width}x{height}");
+                    File.WriteAllText(tweaksPath, tweaks);
+                }
+            }
+        }
+        catch { }
+    }
+
+    private static string SetIniKey(string ini, string section, string key, string value)
+    {
+        var keyPattern = $@"(?im)^{Regex.Escape(key)}\s*=.*$";
+        if (Regex.IsMatch(ini, keyPattern))
+            return Regex.Replace(ini, keyPattern, $"{key}={value}");
+
+        var secPattern = $@"(?im)^\[{Regex.Escape(section)}\]\s*$";
+        if (Regex.IsMatch(ini, secPattern))
+            return Regex.Replace(ini, secPattern, $"[{section}]\r\n{key}={value}");
+
+        return ini + $"\r\n[{section}]\r\n{key}={value}\r\n";
     }
 }
