@@ -74,7 +74,7 @@ public partial class App : Application
                 return false;
 
             var targetDir = Path.Combine(dialog.FolderName, "Avalon Launcher");
-            var targetExe = Path.Combine(targetDir, "Avalon.Launcher.exe");
+            var targetExe = Path.Combine(targetDir, "Avalon Launcher.exe");
 
             Directory.CreateDirectory(targetDir);
             if (!string.Equals(Path.GetFullPath(currentExe), Path.GetFullPath(targetExe), StringComparison.OrdinalIgnoreCase))
