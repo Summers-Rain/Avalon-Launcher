@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
@@ -670,15 +671,24 @@ public partial class MainWindow : Window
         catch { }
     }
 
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
+
     private static void ConfigureBorderlessFullscreen(string skyrimDir)
     {
         try
         {
-            int width = (int)Math.Round(SystemParameters.PrimaryScreenWidth);
-            int height = (int)Math.Round(SystemParameters.PrimaryScreenHeight);
+            // GetSystemMetrics(0 = SM_CXSCREEN, 1 = SM_CYSCREEN) returns true physical monitor pixels even with Windows DPI scaling
+            int width = GetSystemMetrics(0);
+            int height = GetSystemMetrics(1);
+            if (width <= 0 || height <= 0)
+            {
+                width = (int)Math.Round(SystemParameters.PrimaryScreenWidth);
+                height = (int)Math.Round(SystemParameters.PrimaryScreenHeight);
+            }
             if (width <= 0 || height <= 0) return;
 
-            // 1. Set Borderless Fullscreen + native resolution in Documents\My Games\Skyrim Special Edition\SkyrimPrefs.ini
+            // 1. Set Borderless Fullscreen + true physical resolution in Documents\My Games\Skyrim Special Edition\SkyrimPrefs.ini
             var prefsDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                 "My Games",
@@ -699,7 +709,7 @@ public partial class MainWindow : Window
             content = SetIniKey(content, "Display", "iSize H", height.ToString());
             File.WriteAllText(prefsPath, content);
 
-            // 2. Uncomment & configure SSEDisplayTweaks.ini in both InstallDirectory and deployed skyrimDir
+            // 2. Configure SSEDisplayTweaks.ini with true physical resolution + BorderlessUpscale
             foreach (var root in new[] { LauncherSettings.InstallDirectory, skyrimDir })
             {
                 if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) continue;
@@ -708,6 +718,7 @@ public partial class MainWindow : Window
                     var tweaks = File.ReadAllText(tweaksPath);
                     tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Fullscreen\s*=.*$", "Fullscreen=false");
                     tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Borderless\s*=.*$", "Borderless=true");
+                    tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*BorderlessUpscale\s*=.*$", "BorderlessUpscale=true");
                     tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Resolution\s*=.*$", $"Resolution={width}x{height}");
                     File.WriteAllText(tweaksPath, tweaks);
                 }
