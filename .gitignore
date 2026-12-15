@@ -1,0 +1,9 @@
+﻿bin/
+obj/
+.vs/
+*.user
+*.exe
+*.pdb
+admin.key
+
+Avalon.Launcher/Assets/Audio/LauncherMusic.mp3
