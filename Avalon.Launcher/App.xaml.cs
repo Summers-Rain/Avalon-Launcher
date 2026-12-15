@@ -62,10 +62,7 @@ public partial class App : Application
 
             var currentDirName = Path.GetFileName(Path.GetDirectoryName(currentExe) ?? "");
             if (string.Equals(currentDirName, "Avalon Launcher", StringComparison.OrdinalIgnoreCase))
-            {
-                CreateDesktopShortcut(currentExe);
                 return false;
-            }
 
             var dialog = new OpenFolderDialog
             {
@@ -85,7 +82,16 @@ public partial class App : Application
                 File.Copy(currentExe, targetExe, overwrite: true);
             }
 
-            CreateDesktopShortcut(targetExe);
+            var shortcutChoice = MessageBox.Show(
+                "Would you like to create a Desktop shortcut for Avalon Launcher?",
+                "Avalon Launcher Setup",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question);
+
+            if (shortcutChoice == MessageBoxResult.Yes)
+            {
+                CreateDesktopShortcut(targetExe);
+            }
 
             var psi = new ProcessStartInfo(targetExe)
             {
