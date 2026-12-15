@@ -68,6 +68,8 @@ public partial class MainWindow : Window
                 SaveVerifiedManifest(manifestFingerprint);
             DownloadStatusText.Text = "UP TO DATE";
                 InstallationStatusText.Text = "Ready to play";
+            PlayButton.IsEnabled = true;
+            UpdateButton.IsEnabled = true;
                 InstallationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(112, 175, 255));
                 UpdateButton.Background = new SolidColorBrush(Color.FromRgb(35, 43, 58));
                 UpdateButton.BorderBrush = new SolidColorBrush(Color.FromRgb(61, 76, 102));
@@ -128,6 +130,8 @@ public partial class MainWindow : Window
             SaveVerifiedManifest(manifestFingerprint);
             DownloadStatusText.Text = "UP TO DATE";
             InstallationStatusText.Text = "Ready to play";
+            PlayButton.IsEnabled = true;
+            UpdateButton.IsEnabled = true;
             UpdateButton.Background = new SolidColorBrush(Color.FromRgb(35, 43, 58)); UpdateButton.BorderBrush = new SolidColorBrush(Color.FromRgb(61, 76, 102)); UpdateButton.Foreground = new SolidColorBrush(Color.FromRgb(220, 228, 240));
             InstallationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(112, 175, 255));
             PlayButton.IsEnabled = true;
@@ -357,6 +361,8 @@ public partial class MainWindow : Window
 
             DownloadStatusText.Text = "READY";
             InstallationStatusText.Text = "Ready to play";
+            PlayButton.IsEnabled = true;
+            UpdateButton.IsEnabled = true;
             UpdateButton.Background = new SolidColorBrush(Color.FromRgb(35, 43, 58)); UpdateButton.BorderBrush = new SolidColorBrush(Color.FromRgb(61, 76, 102)); UpdateButton.Foreground = new SolidColorBrush(Color.FromRgb(220, 228, 240));
         }
         catch (Exception ex)
