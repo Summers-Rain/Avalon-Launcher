@@ -328,6 +328,7 @@ public partial class MainWindow : Window
             }
 
             ConfigureBorderlessFullscreen(skyrimDir);
+            QuarantineCreationClubFiles(skyrimDir);
 
             DownloadStatusText.Text = "GAME RUNNING";
             InstallationStatusText.Text = "Playing Skyrim Together";
@@ -346,6 +347,7 @@ public partial class MainWindow : Window
                 PauseLauncherMusic();
                 Hide();
                 await _deploymentService.WaitForGameExitAndCleanupAsync(gameProc);
+                RestoreCreationClubFiles(skyrimDir);
             }
             else
             {
@@ -725,5 +727,52 @@ public partial class MainWindow : Window
             return Regex.Replace(ini, secPattern, $"[{section}]\r\n{key}={value}");
 
         return ini + $"\r\n[{section}]\r\n{key}={value}\r\n";
+    }
+
+    private static void QuarantineCreationClubFiles(string skyrimDir)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(skyrimDir)) return;
+            var dataDir = Path.Combine(skyrimDir, "Data");
+            if (!Directory.Exists(dataDir)) return;
+
+            var backupDir = Path.Combine(skyrimDir, "Data_CC_Backup");
+            foreach (var file in Directory.GetFiles(dataDir, "cc*.*", SearchOption.TopDirectoryOnly))
+            {
+                var fileName = Path.GetFileName(file);
+                if (!fileName.StartsWith("cc", StringComparison.OrdinalIgnoreCase)) continue;
+
+                Directory.CreateDirectory(backupDir);
+                var dest = Path.Combine(backupDir, fileName);
+                File.Move(file, dest, overwrite: true);
+            }
+        }
+        catch { }
+    }
+
+    private static void RestoreCreationClubFiles(string skyrimDir)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(skyrimDir)) return;
+            var dataDir = Path.Combine(skyrimDir, "Data");
+            var backupDir = Path.Combine(skyrimDir, "Data_CC_Backup");
+            if (!Directory.Exists(backupDir)) return;
+
+            Directory.CreateDirectory(dataDir);
+            foreach (var file in Directory.GetFiles(backupDir, "cc*.*", SearchOption.TopDirectoryOnly))
+            {
+                var fileName = Path.GetFileName(file);
+                var dest = Path.Combine(dataDir, fileName);
+                File.Move(file, dest, overwrite: true);
+            }
+
+            if (Directory.GetFileSystemEntries(backupDir).Length == 0)
+            {
+                Directory.Delete(backupDir, recursive: false);
+            }
+        }
+        catch { }
     }
 }
