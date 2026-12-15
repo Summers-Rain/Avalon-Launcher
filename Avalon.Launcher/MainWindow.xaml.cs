@@ -384,7 +384,8 @@ public partial class MainWindow : Window
                 Activate();
             }
             UpdateButton.IsEnabled = true;
-            PlayButton.IsEnabled = false;
+            PlayButton.IsEnabled = true;
+            await CheckServerConnectionAsync();
         }
     }
 
