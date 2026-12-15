@@ -1,3 +1,5 @@
+﻿using System.Text.RegularExpressions;
+using System.Windows;
 using System.Collections;
 using System.Diagnostics;
 using System.IO;
@@ -521,5 +523,60 @@ public class DeploymentService
     {
         public string OriginalPath { get; set; } = string.Empty;
         public string BackupPath { get; set; } = string.Empty;
+    }
+
+    private static void ConfigureBorderlessFullscreen(string gameFolder)
+    {
+        try
+        {
+            int width = (int)Math.Round(SystemParameters.PrimaryScreenWidth);
+            int height = (int)Math.Round(SystemParameters.PrimaryScreenHeight);
+            if (width <= 0 || height <= 0) return;
+
+            var prefsDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                "My Games",
+                "Skyrim Special Edition");
+            Directory.CreateDirectory(prefsDir);
+
+            var prefsPath = Path.Combine(prefsDir, "SkyrimPrefs.ini");
+            var content = File.Exists(prefsPath)
+                ? File.ReadAllText(prefsPath)
+                : "[Display]\r\n";
+
+            if (!Regex.IsMatch(content, @"(?im)^\[Display\]\s*$"))
+                content = "[Display]\r\n" + content;
+
+            content = SetIniKey(content, "Display", "bBorderless", "1");
+            content = SetIniKey(content, "Display", "bFull Screen", "0");
+            content = SetIniKey(content, "Display", "iSize W", width.ToString());
+            content = SetIniKey(content, "Display", "iSize H", height.ToString());
+            File.WriteAllText(prefsPath, content);
+
+            // Also update SSEDisplayTweaks.ini if installed in Data\SKSE\Plugins
+            var tweaksPath = Path.Combine(gameFolder, "Data", "SKSE", "Plugins", "SSEDisplayTweaks.ini");
+            if (File.Exists(tweaksPath))
+            {
+                var tweaks = File.ReadAllText(tweaksPath);
+                tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Fullscreen\s*=.*$", "Fullscreen=false");
+                tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Borderless\s*=.*$", "Borderless=true");
+                tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Resolution\s*=.*$", $"Resolution={width}x{height}");
+                File.WriteAllText(tweaksPath, tweaks);
+            }
+        }
+        catch { }
+    }
+
+    private static string SetIniKey(string ini, string section, string key, string value)
+    {
+        var keyPattern = $@"(?im)^{Regex.Escape(key)}\s*=.*$";
+        if (Regex.IsMatch(ini, keyPattern))
+            return Regex.Replace(ini, keyPattern, $"{key}={value}");
+
+        var secPattern = $@"(?im)^\[{Regex.Escape(section)}\]\s*$";
+        if (Regex.IsMatch(ini, secPattern))
+            return Regex.Replace(ini, secPattern, $"[{section}]\r\n{key}={value}");
+
+        return ini + $"\r\n[{section}]\r\n{key}={value}\r\n";
     }
 }
