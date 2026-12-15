@@ -117,7 +117,6 @@ public partial class MainWindow : Window
             if (stExe is null)
             {
                 DownloadStatusText.Text = "MISSING EXECUTABLE";
-                ConfigureBorderlessFullscreen();
                 InstallationStatusText.Text = "SkyrimTogether.exe missing (click UPDATE)";
                 UpdateButton.Background = new SolidColorBrush(Color.FromRgb(40, 105, 181)); UpdateButton.BorderBrush = new SolidColorBrush(Color.FromRgb(112, 175, 255)); UpdateButton.Foreground = Brushes.White;
                 InstallationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(240, 198, 116));
@@ -321,13 +320,14 @@ public partial class MainWindow : Window
             {
                 await _deploymentService.CleanupAsync();
                 MessageBox.Show(
-                    ConfigureBorderlessFullscreen();
                     "SkyrimTogether.exe was not found in the deployed modpack. Please click UPDATE first.",
                     "Avalon Launcher",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);
                 return;
             }
+
+            ConfigureBorderlessFullscreen(skyrimDir);
 
             DownloadStatusText.Text = "GAME RUNNING";
             InstallationStatusText.Text = "Playing Skyrim Together";
@@ -668,7 +668,7 @@ public partial class MainWindow : Window
         catch { }
     }
 
-    private static void ConfigureBorderlessFullscreen()
+    private static void ConfigureBorderlessFullscreen(string skyrimDir)
     {
         try
         {
@@ -676,6 +676,7 @@ public partial class MainWindow : Window
             int height = (int)Math.Round(SystemParameters.PrimaryScreenHeight);
             if (width <= 0 || height <= 0) return;
 
+            // 1. Set Borderless Fullscreen + native resolution in Documents\My Games\Skyrim Special Edition\SkyrimPrefs.ini
             var prefsDir = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
                 "My Games",
@@ -696,9 +697,11 @@ public partial class MainWindow : Window
             content = SetIniKey(content, "Display", "iSize H", height.ToString());
             File.WriteAllText(prefsPath, content);
 
-            if (Directory.Exists(LauncherSettings.InstallDirectory))
+            // 2. Uncomment & configure SSEDisplayTweaks.ini in both InstallDirectory and deployed skyrimDir
+            foreach (var root in new[] { LauncherSettings.InstallDirectory, skyrimDir })
             {
-                foreach (var tweaksPath in Directory.GetFiles(LauncherSettings.InstallDirectory, "SSEDisplayTweaks.ini", SearchOption.AllDirectories))
+                if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) continue;
+                foreach (var tweaksPath in Directory.GetFiles(root, "SSEDisplayTweaks.ini", SearchOption.AllDirectories))
                 {
                     var tweaks = File.ReadAllText(tweaksPath);
                     tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Fullscreen\s*=.*$", "Fullscreen=false");
