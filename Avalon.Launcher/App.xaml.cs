@@ -19,31 +19,8 @@ public partial class App : Application
             return;
         }
 
-        EnsureModpackFolderChosen();
-
         Directory.CreateDirectory(LauncherSettings.InstallDirectory);
         base.OnStartup(e);
-    }
-
-    private static void EnsureModpackFolderChosen()
-    {
-        if (LauncherSettings.HasConfiguredInstallDirectory())
-            return;
-
-        var dialog = new OpenFolderDialog
-        {
-            Title = "Choose where to install the Skyrim Together modpack files (a 'SkyrimTogether' folder will be created there)",
-            InitialDirectory = AppContext.BaseDirectory
-        };
-
-        if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.FolderName))
-        {
-            LauncherSettings.SetInstallDirectory(dialog.FolderName);
-        }
-        else
-        {
-            LauncherSettings.SetInstallDirectory(AppContext.BaseDirectory);
-        }
     }
 
     private static void CleanupPreviousExeIfRequested(string[] args)
@@ -89,7 +66,7 @@ public partial class App : Application
 
             var dialog = new OpenFolderDialog
             {
-                Title = "Choose where to move Avalon Launcher (an 'Avalon Launcher' folder will be created there)",
+                Title = "Choose where to install Avalon Launcher (modpack files will also be stored inside this folder)",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
             };
 
