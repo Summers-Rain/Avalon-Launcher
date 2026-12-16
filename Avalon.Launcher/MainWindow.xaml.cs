@@ -282,7 +282,15 @@ public partial class MainWindow : Window
             DownloadStatusText.Text = "RESTARTING LAUNCHER...";
             UpdateLauncherButton.Content = "RESTARTING...";
 
-            var script = $"@echo off\r\ntimeout /t 2 /nobreak >nul\r\nmove /y \"{tempExe}\" \"{currentExe}\"\r\nstart \"\" \"{currentExe}\"\r\ndel \"%~f0\"";
+            var script = $"""
+                @echo off
+                :retry
+                timeout /t 1 /nobreak >nul
+                move /y "{tempExe}" "{currentExe}" >nul 2>&1
+                if errorlevel 1 goto retry
+                start "" "{currentExe}"
+                del "%~f0"
+                """;
             await File.WriteAllTextAsync(batPath, script);
 
             Process.Start(new ProcessStartInfo { FileName = batPath, CreateNoWindow = true, UseShellExecute = false });

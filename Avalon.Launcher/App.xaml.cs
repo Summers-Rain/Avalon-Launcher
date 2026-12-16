@@ -148,9 +148,14 @@ public partial class App : Application
             if (currentExe.Contains(@"\bin\", StringComparison.OrdinalIgnoreCase))
                 return false;
 
-            var currentDirName = Path.GetFileName(Path.GetDirectoryName(currentExe) ?? "");
+            var currentDir = Path.GetDirectoryName(currentExe) ?? "";
+            var currentDirName = Path.GetFileName(currentDir);
             if (string.Equals(currentDirName, "Avalon Launcher", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!LauncherSettings.HasConfiguredInstallDirectory())
+                    LauncherSettings.SaveInstallDirectory(currentDir);
                 return false;
+            }
 
             var dialog = new OpenFolderDialog
             {
@@ -164,7 +169,9 @@ public partial class App : Application
             var targetDir = Path.Combine(dialog.FolderName, "Avalon Launcher");
             var targetExe = Path.Combine(targetDir, "Avalon Launcher.exe");
 
+            LauncherSettings.SaveInstallDirectory(targetDir);
             Directory.CreateDirectory(targetDir);
+
             if (!string.Equals(Path.GetFullPath(currentExe), Path.GetFullPath(targetExe), StringComparison.OrdinalIgnoreCase))
             {
                 File.Copy(currentExe, targetExe, overwrite: true);
