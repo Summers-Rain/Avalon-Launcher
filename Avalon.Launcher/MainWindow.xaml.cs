@@ -27,7 +27,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        LauncherVersionText.Text = $"LAUNCHER VERSION: {LauncherSettings.LauncherVersion}";"
+        LauncherVersionText.Text = $"LAUNCHER VERSION: {LauncherSettings.LauncherVersion}";
         StartBackgroundSlideshow();
         StartLauncherMusic();
         InitLaunchSoundEffect();
