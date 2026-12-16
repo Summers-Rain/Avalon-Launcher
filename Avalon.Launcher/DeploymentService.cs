@@ -13,13 +13,9 @@ namespace Avalon.Launcher;
 
 public class DeploymentService
 {
-    private static readonly string StateFilePath = Path.Combine(
-        LauncherSettings.AvalonDirectory,
-        "deployed-state.json");
+    private static string StateFilePath => Path.Combine(LauncherSettings.AvalonDirectory, "deployed-state.json");
 
-    private static readonly string BackupRootDirectory = Path.Combine(
-        LauncherSettings.AvalonDirectory,
-        "vanilla-backup");
+    private static string BackupRootDirectory => Path.Combine(LauncherSettings.AvalonDirectory, "vanilla-backup");
 
     private static readonly string SkyrimAppDataDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

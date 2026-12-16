@@ -19,8 +19,31 @@ public partial class App : Application
             return;
         }
 
+        EnsureModpackFolderChosen();
+
         Directory.CreateDirectory(LauncherSettings.InstallDirectory);
         base.OnStartup(e);
+    }
+
+    private static void EnsureModpackFolderChosen()
+    {
+        if (LauncherSettings.HasConfiguredInstallDirectory())
+            return;
+
+        var dialog = new OpenFolderDialog
+        {
+            Title = "Choose where to install the Skyrim Together modpack files (a 'SkyrimTogether' folder will be created there)",
+            InitialDirectory = AppContext.BaseDirectory
+        };
+
+        if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.FolderName))
+        {
+            LauncherSettings.SetInstallDirectory(dialog.FolderName);
+        }
+        else
+        {
+            LauncherSettings.SetInstallDirectory(AppContext.BaseDirectory);
+        }
     }
 
     private static void CleanupPreviousExeIfRequested(string[] args)

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using Microsoft.Win32;
 
@@ -6,9 +6,7 @@ namespace Avalon.Launcher;
 
 public class GameLocatorService
 {
-    private static readonly string ConfigPath = Path.Combine(
-        LauncherSettings.AvalonDirectory,
-        "client-config.json");
+    private static string ConfigPath => Path.Combine(LauncherSettings.AvalonDirectory, "client-config.json");
 
     public string? FindSkyrimDirectory()
     {
