@@ -31,64 +31,81 @@ public partial class App : Application
         try
         {
             var legacyInstallDir = @"C:\AvalonServers\Client\SkyrimTogether";
-            var legacyAvalonDir = Path.Combine(legacyInstallDir, "Avalon");
-            var newAvalonDir = LauncherSettings.AvalonDirectory;
+            var newInstallDir = LauncherSettings.InstallDirectory;
 
-            if (!Directory.Exists(legacyAvalonDir))
+            if (!Directory.Exists(legacyInstallDir))
                 return;
 
             // Skip if the player chose C:\AvalonServers\Client so we don't move onto ourselves
             if (string.Equals(
-                Path.GetFullPath(legacyAvalonDir).TrimEnd('\\'),
-                Path.GetFullPath(newAvalonDir).TrimEnd('\\'),
+                Path.GetFullPath(legacyInstallDir).TrimEnd('\\'),
+                Path.GetFullPath(newInstallDir).TrimEnd('\\'),
                 StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }
 
-            bool migratedAnySaves = false;
+            var legacySavesDir = Path.Combine(legacyInstallDir, "Avalon", "MultiplayerSaves");
+            bool hadSaves = Directory.Exists(legacySavesDir) &&
+                            Directory.GetFiles(legacySavesDir, "*", SearchOption.AllDirectories).Length > 0;
 
-            // 1. Move MultiplayerSaves and SinglePlayerSavesBackup folders
-            foreach (var folderName in new[] { "MultiplayerSaves", "SinglePlayerSavesBackup" })
+            bool movedAnything = false;
+
+            // Move all files (Avalon saves/config + Mods, Data, Root, and .avalon_manifest.sha256)
+            foreach (var srcFile in Directory.GetFiles(legacyInstallDir, "*", SearchOption.AllDirectories))
             {
-                var srcFolder = Path.Combine(legacyAvalonDir, folderName);
-                if (!Directory.Exists(srcFolder)) continue;
+                var relPath = Path.GetRelativePath(legacyInstallDir, srcFile);
+                var dstFile = Path.Combine(newInstallDir, relPath);
+                Directory.CreateDirectory(Path.GetDirectoryName(dstFile)!);
 
-                var dstFolder = Path.Combine(newAvalonDir, folderName);
-                Directory.CreateDirectory(dstFolder);
-
-                foreach (var srcFile in Directory.GetFiles(srcFolder, "*", SearchOption.AllDirectories))
-                {
-                    var relPath = Path.GetRelativePath(srcFolder, srcFile);
-                    var dstFile = Path.Combine(dstFolder, relPath);
-                    Directory.CreateDirectory(Path.GetDirectoryName(dstFile)!);
-
-                    if (!File.Exists(dstFile))
-                    {
-                        File.Move(srcFile, dstFile);
-                        migratedAnySaves = true;
-                    }
-                }
-            }
-
-            // 2. Move client-config.json, admin.key, and any INI overrides in legacy Avalon folder
-            foreach (var srcFile in Directory.GetFiles(legacyAvalonDir, "*", SearchOption.TopDirectoryOnly))
-            {
-                var fileName = Path.GetFileName(srcFile);
-                var dstFile = Path.Combine(newAvalonDir, fileName);
                 if (!File.Exists(dstFile))
                 {
                     File.Move(srcFile, dstFile);
+                    movedAnything = true;
+                }
+                else
+                {
+                    // Destination already has this file; remove duplicate legacy copy
+                    File.Delete(srcFile);
+                    movedAnything = true;
                 }
             }
 
-            if (migratedAnySaves)
+            // Clean up empty folders bottom-up (will NOT touch C:\AvalonServers\Launcher or Publish)
+            DeleteDirectoryIfEmptyRecursive(legacyInstallDir);
+            DeleteDirectoryIfEmptyRecursive(@"C:\AvalonServers\Client");
+            DeleteDirectoryIfEmptyRecursive(@"C:\AvalonServers");
+
+            if (movedAnything)
             {
+                var msg = hadSaves
+                    ? $"Your existing modpack files and multiplayer saves were automatically moved to:\n\n{newInstallDir}"
+                    : $"Your existing modpack files were automatically moved to:\n\n{newInstallDir}";
+
                 MessageBox.Show(
-                    $"Your existing Skyrim Together multiplayer saves were automatically detected and moved to:\n\n{Path.Combine(newAvalonDir, "MultiplayerSaves")}",
-                    "Avalon Launcher - Saves Migrated",
+                    msg,
+                    "Avalon Launcher - Files Migrated",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
+            }
+        }
+        catch { }
+    }
+
+    private static void DeleteDirectoryIfEmptyRecursive(string dirPath)
+    {
+        try
+        {
+            if (!Directory.Exists(dirPath)) return;
+
+            foreach (var subDir in Directory.GetDirectories(dirPath))
+            {
+                DeleteDirectoryIfEmptyRecursive(subDir);
+            }
+
+            if (Directory.GetFileSystemEntries(dirPath).Length == 0)
+            {
+                Directory.Delete(dirPath, recursive: false);
             }
         }
         catch { }
