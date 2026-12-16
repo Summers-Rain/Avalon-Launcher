@@ -3,6 +3,8 @@ using System.Text.RegularExpressions;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
+using System.Net;
+using System.Text;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
@@ -282,6 +284,23 @@ public partial class MainWindow : Window
         }
     }
 
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+    private static void TapKey(byte vk)
+    {
+        keybd_event(vk, 0x1D, 1, UIntPtr.Zero); // 1 = KEYEVENTF_EXTENDEDKEY
+        Thread.Sleep(40);
+        keybd_event(vk, 0x1D, 3, UIntPtr.Zero); // 1 | 2 = KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP
+    }
+
+    private static async Task RunReadySignalServerAsync(string skyrimDir, CancellationToken ct)
+    {
+        var flagFile = Path.Combine(skyrimDir, "Data", "SkyrimTogetherReborn", "UI", "avalon_ready.js");
+        try { File.WriteAllText(flagFile, "window._avalonReady = false;"); } catch { }
+        await Task.Delay(Timeout.Infinite, ct);
+    }
+
     private async void PlayButton_Click(object sender, RoutedEventArgs e)
     {
         PlayLaunchSoundEffect();
@@ -352,7 +371,19 @@ public partial class MainWindow : Window
             {
                 PauseLauncherMusic();
                 WindowState = WindowState.Minimized;
-                await _deploymentService.WaitForGameExitAndCleanupAsync(gameProc);
+
+                using var signalCts = new CancellationTokenSource();
+                var signalTask = RunReadySignalServerAsync(skyrimDir, signalCts.Token);
+                try
+                {
+                    await _deploymentService.WaitForGameExitAndCleanupAsync(gameProc);
+                }
+                finally
+                {
+                    signalCts.Cancel();
+                    try { await signalTask; } catch { }
+                }
+
                 RestoreCreationClubFiles(skyrimDir);
             }
             else

@@ -84,6 +84,12 @@
                                Width="34" Height="34"
                                RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Button>
+                    <TextBlock x:Name="LauncherVersionText"
+                               Text="LAUNCHER VERSION: 1.0.6"
+                               Foreground="#8995A8"
+                               FontSize="11"
+                               VerticalAlignment="Center"
+                               Margin="14,0,0,0"/>
                 </StackPanel>
 
                 <Border Grid.Column="1"
@@ -102,12 +108,6 @@
                         Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center">
-                    <TextBlock x:Name="LauncherVersionText"
-                               Text="LAUNCHER VERSION: 1.0.6"
-                               Foreground="#8995A8"
-                               FontSize="11"
-                               VerticalAlignment="Center"
-                               Margin="0,0,14,0"/>
                     <TextBlock x:Name="ServerVersionText"
                                Text="SERVER VERSION: CHECKING..."
                                Foreground="#8995A8"
