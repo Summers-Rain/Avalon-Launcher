@@ -45,6 +45,8 @@ public partial class MainWindow : Window
 
     private async Task CheckForUpdatesOnStartupAsync()
     {
+        if (_launcherUpdateUrl is not null) return;
+
         UpdateButton.IsEnabled = false;
         PlayButton.IsEnabled = false;
 
@@ -222,6 +224,11 @@ public partial class MainWindow : Window
             {
                 UpdateLauncherButton.Content = $"UPDATE LAUNCHER ({_latestLauncherTag})";
                 UpdateLauncherButton.Visibility = Visibility.Visible;
+                UpdateButton.Visibility = Visibility.Collapsed;
+                PlayButton.Visibility = Visibility.Collapsed;
+                InstallationStatusText.Text = $"Launcher update {_latestLauncherTag} available";
+                InstallationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(112, 175, 255));
+                DownloadStatusText.Text = "LAUNCHER UPDATE REQUIRED";
             }
         }
         catch { }
@@ -231,7 +238,10 @@ public partial class MainWindow : Window
     {
         if (string.IsNullOrWhiteSpace(_launcherUpdateUrl)) return;
         UpdateLauncherButton.IsEnabled = false;
-        UpdateLauncherButton.Content = "DOWNLOADING UPDATE...";
+        UpdateLauncherButton.Content = "DOWNLOADING...";
+        DownloadStatusText.Text = $"DOWNLOADING LAUNCHER ({_latestLauncherTag})...";
+        DownloadProgressBar.Value = 0;
+        DownloadPercentText.Text = "0%";
 
         try
         {
@@ -241,8 +251,36 @@ public partial class MainWindow : Window
 
             using var gh = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
             gh.DefaultRequestHeaders.UserAgent.ParseAdd("AvalonLauncher");
-            var bytes = await gh.GetByteArrayAsync(_launcherUpdateUrl);
-            await File.WriteAllBytesAsync(tempExe, bytes);
+
+            using var response = await gh.GetAsync(_launcherUpdateUrl, HttpCompletionOption.ResponseHeadersRead);
+            response.EnsureSuccessStatusCode();
+
+            var totalBytes = response.Content.Headers.ContentLength ?? -1L;
+            await using var contentStream = await response.Content.ReadAsStreamAsync();
+            await using (var fileStream = new FileStream(tempExe, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+            {
+                var buffer = new byte[81920];
+                long totalRead = 0;
+                int bytesRead;
+
+                while ((bytesRead = await contentStream.ReadAsync(buffer)) > 0)
+                {
+                    await fileStream.WriteAsync(buffer.AsMemory(0, bytesRead));
+                    totalRead += bytesRead;
+
+                    if (totalBytes > 0)
+                    {
+                        double pct = (totalRead * 100.0) / totalBytes;
+                        DownloadProgressBar.Value = pct;
+                        DownloadPercentText.Text = $"{pct:0}%";
+                    }
+                }
+            }
+
+            DownloadProgressBar.Value = 100;
+            DownloadPercentText.Text = "100%";
+            DownloadStatusText.Text = "RESTARTING LAUNCHER...";
+            UpdateLauncherButton.Content = "RESTARTING...";
 
             var script = $"@echo off\r\ntimeout /t 2 /nobreak >nul\r\nmove /y \"{tempExe}\" \"{currentExe}\"\r\nstart \"\" \"{currentExe}\"\r\ndel \"%~f0\"";
             await File.WriteAllTextAsync(batPath, script);
@@ -252,6 +290,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            DownloadStatusText.Text = "LAUNCHER UPDATE FAILED";
             MessageBox.Show($"Launcher update failed:\n{ex.Message}", "Avalon Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
             UpdateLauncherButton.IsEnabled = true;
             UpdateLauncherButton.Content = $"UPDATE LAUNCHER ({_latestLauncherTag})";
