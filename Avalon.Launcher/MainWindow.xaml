@@ -102,6 +102,12 @@
                         Orientation="Horizontal"
                         HorizontalAlignment="Right"
                         VerticalAlignment="Center">
+                    <TextBlock x:Name="LauncherVersionText"
+                               Text="LAUNCHER VERSION: 1.0.6"
+                               Foreground="#8995A8"
+                               FontSize="11"
+                               VerticalAlignment="Center"
+                               Margin="0,0,14,0"/>
                     <TextBlock x:Name="ServerVersionText"
                                Text="SERVER VERSION: CHECKING..."
                                Foreground="#8995A8"

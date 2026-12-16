@@ -8,6 +8,9 @@ public static class LauncherSettings
     public const string DistributionServer =
         "http://199.180.205.135/";
 
+    public const string LauncherVersion =
+        "1.0.6";
+
     public const string ModpackName =
         "SkyrimTogether";
 
