@@ -125,14 +125,13 @@ public class DeploymentService
             }
         }
 
-        foreach (var backup in state.BackedUpFiles)
+        foreach (var entry in state.BackedUpFiles)
         {
             try
             {
-                if (File.Exists(backup.BackupPath))
+                if (File.Exists(entry.BackupPath))
                 {
-                    Directory.CreateDirectory(Path.GetDirectoryName(backup.OriginalPath)!);
-                    File.Move(backup.BackupPath, backup.OriginalPath, overwrite: true);
+                    MoveFileCrossVolume(entry.BackupPath, entry.OriginalPath);
                 }
             }
             catch
@@ -234,8 +233,7 @@ public class DeploymentService
                 {
                     var relToSkyrim = Path.GetRelativePath(skyrimDirectory, targetFile);
                     var backupPath = Path.Combine(BackupRootDirectory, relToSkyrim);
-                    Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
-                    File.Move(targetFile, backupPath, overwrite: true);
+                    MoveFileCrossVolume(targetFile, backupPath);
 
                     state.BackedUpFiles.Add(new BackupEntry
                     {
@@ -258,6 +256,42 @@ public class DeploymentService
             {
                 state.DeployedFiles.Add(targetFile);
             }
+        }
+    }
+
+    private static void MoveFileCrossVolume(string source, string destination)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        try
+        {
+            File.Move(source, destination, overwrite: true);
+        }
+        catch (IOException)
+        {
+            File.Copy(source, destination, overwrite: true);
+            File.Delete(source);
+        }
+    }
+
+    private static void MoveDirectoryCrossVolume(string sourceDir, string destDir)
+    {
+        try
+        {
+            Directory.Move(sourceDir, destDir);
+        }
+        catch (IOException)
+        {
+            Directory.CreateDirectory(destDir);
+            foreach (var dir in Directory.GetDirectories(sourceDir, "*", SearchOption.AllDirectories))
+            {
+                Directory.CreateDirectory(Path.Combine(destDir, Path.GetRelativePath(sourceDir, dir)));
+            }
+            foreach (var file in Directory.GetFiles(sourceDir, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(destDir, Path.GetRelativePath(sourceDir, file));
+                File.Copy(file, target, overwrite: true);
+            }
+            Directory.Delete(sourceDir, recursive: true);
         }
     }
 
@@ -359,10 +393,10 @@ public class DeploymentService
             if (Directory.Exists(spBackup))
                 Directory.Delete(spBackup, recursive: true);
 
-            Directory.Move(skyrimSaves, spBackup);
+            MoveDirectoryCrossVolume(skyrimSaves, spBackup);
         }
 
-        Directory.Move(mpSaves, skyrimSaves);
+        MoveDirectoryCrossVolume(mpSaves, skyrimSaves);
         state.SavesIsolated = true;
     }
 
@@ -417,12 +451,12 @@ public class DeploymentService
             if (Directory.Exists(mpSaves))
                 Directory.Delete(mpSaves, recursive: true);
 
-            Directory.Move(skyrimSaves, mpSaves);
+            MoveDirectoryCrossVolume(skyrimSaves, mpSaves);
         }
 
         if (Directory.Exists(spBackup))
         {
-            Directory.Move(spBackup, skyrimSaves);
+            MoveDirectoryCrossVolume(spBackup, skyrimSaves);
         }
     }
 
