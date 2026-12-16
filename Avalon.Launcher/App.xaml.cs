@@ -153,10 +153,9 @@ public partial class App : Application
             if (string.Equals(currentDirName, "Avalon Launcher", StringComparison.OrdinalIgnoreCase))
             {
                 if (!LauncherSettings.HasConfiguredInstallDirectory())
-                    LauncherSettings.SaveInstallDirectory(currentDir);
+                LauncherSettings.SaveInstallDirectory(Path.Combine(currentDir, LauncherSettings.ModpackName));
                 return false;
             }
-
             var dialog = new OpenFolderDialog
             {
                 Title = "Choose where to install Avalon Launcher (modpack files and saves will also be stored inside this folder)",
@@ -169,7 +168,7 @@ public partial class App : Application
             var targetDir = Path.Combine(dialog.FolderName, "Avalon Launcher");
             var targetExe = Path.Combine(targetDir, "Avalon Launcher.exe");
 
-            LauncherSettings.SaveInstallDirectory(targetDir);
+            LauncherSettings.SaveInstallDirectory(Path.Combine(targetDir, LauncherSettings.ModpackName));
             Directory.CreateDirectory(targetDir);
 
             if (!string.Equals(Path.GetFullPath(currentExe), Path.GetFullPath(targetExe), StringComparison.OrdinalIgnoreCase))
