@@ -6,7 +6,7 @@ namespace Avalon.Launcher;
 public static class LauncherSettings
 {
     public const string DistributionServer =
-        "http://199.180.205";
+        "http://199.180.205.135/";
 
     public const string ModpackName =
         "SkyrimTogether";
