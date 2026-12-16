@@ -20,7 +20,78 @@ public partial class App : Application
         }
 
         Directory.CreateDirectory(LauncherSettings.InstallDirectory);
+        Directory.CreateDirectory(LauncherSettings.AvalonDirectory);
+        MigrateLegacyAvalonData();
+
         base.OnStartup(e);
+    }
+
+    private static void MigrateLegacyAvalonData()
+    {
+        try
+        {
+            var legacyInstallDir = @"C:\AvalonServers\Client\SkyrimTogether";
+            var legacyAvalonDir = Path.Combine(legacyInstallDir, "Avalon");
+            var newAvalonDir = LauncherSettings.AvalonDirectory;
+
+            if (!Directory.Exists(legacyAvalonDir))
+                return;
+
+            // Skip if the player chose C:\AvalonServers\Client so we don't move onto ourselves
+            if (string.Equals(
+                Path.GetFullPath(legacyAvalonDir).TrimEnd('\\'),
+                Path.GetFullPath(newAvalonDir).TrimEnd('\\'),
+                StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            bool migratedAnySaves = false;
+
+            // 1. Move MultiplayerSaves and SinglePlayerSavesBackup folders
+            foreach (var folderName in new[] { "MultiplayerSaves", "SinglePlayerSavesBackup" })
+            {
+                var srcFolder = Path.Combine(legacyAvalonDir, folderName);
+                if (!Directory.Exists(srcFolder)) continue;
+
+                var dstFolder = Path.Combine(newAvalonDir, folderName);
+                Directory.CreateDirectory(dstFolder);
+
+                foreach (var srcFile in Directory.GetFiles(srcFolder, "*", SearchOption.AllDirectories))
+                {
+                    var relPath = Path.GetRelativePath(srcFolder, srcFile);
+                    var dstFile = Path.Combine(dstFolder, relPath);
+                    Directory.CreateDirectory(Path.GetDirectoryName(dstFile)!);
+
+                    if (!File.Exists(dstFile))
+                    {
+                        File.Move(srcFile, dstFile);
+                        migratedAnySaves = true;
+                    }
+                }
+            }
+
+            // 2. Move client-config.json, admin.key, and any INI overrides in legacy Avalon folder
+            foreach (var srcFile in Directory.GetFiles(legacyAvalonDir, "*", SearchOption.TopDirectoryOnly))
+            {
+                var fileName = Path.GetFileName(srcFile);
+                var dstFile = Path.Combine(newAvalonDir, fileName);
+                if (!File.Exists(dstFile))
+                {
+                    File.Move(srcFile, dstFile);
+                }
+            }
+
+            if (migratedAnySaves)
+            {
+                MessageBox.Show(
+                    $"Your existing Skyrim Together multiplayer saves were automatically detected and moved to:\n\n{Path.Combine(newAvalonDir, "MultiplayerSaves")}",
+                    "Avalon Launcher - Saves Migrated",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+        }
+        catch { }
     }
 
     private static void CleanupPreviousExeIfRequested(string[] args)
@@ -66,7 +137,7 @@ public partial class App : Application
 
             var dialog = new OpenFolderDialog
             {
-                Title = "Choose where to install Avalon Launcher (modpack files will also be stored inside this folder)",
+                Title = "Choose where to install Avalon Launcher (modpack files and saves will also be stored inside this folder)",
                 InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
             };
 
