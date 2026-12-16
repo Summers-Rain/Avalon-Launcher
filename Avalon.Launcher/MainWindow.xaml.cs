@@ -38,6 +38,7 @@ public partial class MainWindow : Window
         {
             await _deploymentService.CleanupAsync();
             await CheckServerConnectionAsync();
+            await CheckForLauncherUpdateAsync();
             await CheckForUpdatesOnStartupAsync();
         };
     }
@@ -182,6 +183,78 @@ public partial class MainWindow : Window
         catch (Exception)
         {
             ServerVersionText.Text = "SERVER VERSION: UNAVAILABLE";
+        }
+    }
+
+    private string? _launcherUpdateUrl;
+    private string? _latestLauncherTag;
+
+    private async Task CheckForLauncherUpdateAsync()
+    {
+        try
+        {
+            using var gh = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+            gh.DefaultRequestHeaders.UserAgent.ParseAdd("AvalonLauncher");
+
+            var host = "api." + "github.com";
+            var path = "/repos/Summers-Rain/Avalon-Launcher/releases/latest";
+            var json = await gh.GetStringAsync("https://" + host + path);
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            var tag = root.GetProperty("tag_name").GetString()?.TrimStart('v', 'V') ?? "";
+            var current = LauncherSettings.LauncherVersion.TrimStart('v', 'V');
+            if (!Version.TryParse(tag, out var latestVer) || !Version.TryParse(current, out var currentVer) || latestVer <= currentVer)
+                return;
+
+            foreach (var asset in root.GetProperty("assets").EnumerateArray())
+            {
+                var name = asset.GetProperty("name").GetString() ?? "";
+                if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                {
+                    _launcherUpdateUrl = asset.GetProperty("browser_download_url").GetString();
+                    _latestLauncherTag = $"v{latestVer}";
+                    break;
+                }
+            }
+
+            if (_launcherUpdateUrl is not null)
+            {
+                UpdateLauncherButton.Content = $"UPDATE LAUNCHER ({_latestLauncherTag})";
+                UpdateLauncherButton.Visibility = Visibility.Visible;
+            }
+        }
+        catch { }
+    }
+
+    private async void UpdateLauncherButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_launcherUpdateUrl)) return;
+        UpdateLauncherButton.IsEnabled = false;
+        UpdateLauncherButton.Content = "DOWNLOADING UPDATE...";
+
+        try
+        {
+            var currentExe = Environment.ProcessPath!;
+            var tempExe = Path.Combine(Path.GetTempPath(), "AvalonLauncher_update.exe");
+            var batPath = Path.Combine(Path.GetTempPath(), "avalon_self_update.bat");
+
+            using var gh = new HttpClient { Timeout = TimeSpan.FromMinutes(2) };
+            gh.DefaultRequestHeaders.UserAgent.ParseAdd("AvalonLauncher");
+            var bytes = await gh.GetByteArrayAsync(_launcherUpdateUrl);
+            await File.WriteAllBytesAsync(tempExe, bytes);
+
+            var script = $"@echo off\r\ntimeout /t 2 /nobreak >nul\r\nmove /y \"{tempExe}\" \"{currentExe}\"\r\nstart \"\" \"{currentExe}\"\r\ndel \"%~f0\"";
+            await File.WriteAllTextAsync(batPath, script);
+
+            Process.Start(new ProcessStartInfo { FileName = batPath, CreateNoWindow = true, UseShellExecute = false });
+            Application.Current.Shutdown();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Launcher update failed:\n{ex.Message}", "Avalon Launcher", MessageBoxButton.OK, MessageBoxImage.Error);
+            UpdateLauncherButton.IsEnabled = true;
+            UpdateLauncherButton.Content = $"UPDATE LAUNCHER ({_latestLauncherTag})";
         }
     }
 
@@ -339,7 +412,10 @@ public partial class MainWindow : Window
             InstallationStatusText.Text = "Linking modpack files...";
             InstallationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(240, 198, 116));
 
-            var deployedExePath = await Task.Run(() => _deploymentService.DeployAsync(skyrimDir));
+            var deployTask = Task.Run(() => _deploymentService.DeployAsync(skyrimDir));
+            var prepTask = Task.Run(() => { ConfigureBorderlessFullscreen(skyrimDir); QuarantineCreationClubFiles(skyrimDir); });
+            await Task.WhenAll(deployTask, prepTask);
+            var deployedExePath = await deployTask;
 
             if (!File.Exists(deployedExePath))
             {
@@ -351,9 +427,6 @@ public partial class MainWindow : Window
                     MessageBoxImage.Warning);
                 return;
             }
-
-            ConfigureBorderlessFullscreen(skyrimDir);
-            QuarantineCreationClubFiles(skyrimDir);
 
             DownloadStatusText.Text = "GAME RUNNING";
             InstallationStatusText.Text = "Playing Skyrim Together";
@@ -755,19 +828,25 @@ public partial class MainWindow : Window
             content = SetIniKey(content, "Display", "iSize H", height.ToString());
             File.WriteAllText(prefsPath, content);
 
-            // 2. Configure SSEDisplayTweaks.ini with true physical resolution + BorderlessUpscale
-            foreach (var root in new[] { LauncherSettings.InstallDirectory, skyrimDir })
+            var iniPaths = new List<string>
             {
-                if (string.IsNullOrWhiteSpace(root) || !Directory.Exists(root)) continue;
-                foreach (var tweaksPath in Directory.GetFiles(root, "SSEDisplayTweaks.ini", SearchOption.AllDirectories))
-                {
-                    var tweaks = File.ReadAllText(tweaksPath);
-                    tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Fullscreen\s*=.*$", "Fullscreen=false");
-                    tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Borderless\s*=.*$", "Borderless=true");
-                    tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*BorderlessUpscale\s*=.*$", "BorderlessUpscale=true");
-                    tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Resolution\s*=.*$", $"Resolution={width}x{height}");
-                    File.WriteAllText(tweaksPath, tweaks);
-                }
+                Path.Combine(skyrimDir, "Data", "SKSE", "Plugins", "SSEDisplayTweaks.ini")
+            };
+            var modsDir = Path.Combine(LauncherSettings.InstallDirectory, "Mods");
+            if (Directory.Exists(modsDir))
+            {
+                iniPaths.AddRange(Directory.GetDirectories(modsDir, "*SSE Display Tweaks*")
+                    .Select(d => Path.Combine(d, "SKSE", "Plugins", "SSEDisplayTweaks.ini")));
+            }
+
+            foreach (var p in iniPaths.Where(File.Exists))
+            {
+                var tweaks = File.ReadAllText(p);
+                tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Fullscreen\s*=.*$", "Fullscreen=false");
+                tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Borderless\s*=.*$", "Borderless=true");
+                tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*BorderlessUpscale\s*=.*$", "BorderlessUpscale=true");
+                tweaks = Regex.Replace(tweaks, @"(?im)^#?\s*Resolution\s*=.*$", $"Resolution={width}x{height}");
+                File.WriteAllText(p, tweaks);
             }
         }
         catch { }

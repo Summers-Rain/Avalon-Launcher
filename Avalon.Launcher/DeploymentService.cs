@@ -192,7 +192,7 @@ public class DeploymentService
         }
     }
 
-    private static void DeployFolderTree(
+        private static void DeployFolderTree(
         string sourceRoot,
         string targetRoot,
         string skyrimDirectory,
@@ -237,11 +237,11 @@ public class DeploymentService
                     Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
                     File.Move(targetFile, backupPath, overwrite: true);
 
-                    state.BackedUpFiles = [.. state.BackedUpFiles, new BackupEntry
+                    state.BackedUpFiles.Add(new BackupEntry
                     {
                         OriginalPath = targetFile,
                         BackupPath = backupPath
-                    }];
+                    });
                 }
                 else
                 {
@@ -256,7 +256,7 @@ public class DeploymentService
 
             if (deployedSet.Add(targetFile))
             {
-                state.DeployedFiles = [.. state.DeployedFiles, targetFile];
+                state.DeployedFiles.Add(targetFile);
             }
         }
     }
@@ -290,15 +290,15 @@ public class DeploymentService
         {
             var backupPath = Path.Combine(BackupRootDirectory, $"AppData_{fileName}");
             File.Copy(targetFile, backupPath, overwrite: true);
-            state.BackedUpFiles = [.. state.BackedUpFiles, new BackupEntry
+            state.BackedUpFiles.Add(new BackupEntry
             {
                 OriginalPath = targetFile,
                 BackupPath = backupPath
-            }];
+            });
         }
         else
         {
-            state.DeployedFiles = [.. state.DeployedFiles, targetFile];
+            state.DeployedFiles.Add(targetFile);
         }
 
         if (File.Exists(customFile))
@@ -338,10 +338,11 @@ public class DeploymentService
             Directory.CreateDirectory(dirToCreate);
             if (!state.CreatedDirectories.Contains(dirToCreate, StringComparer.OrdinalIgnoreCase))
             {
-                state.CreatedDirectories = [.. state.CreatedDirectories, dirToCreate];
+                state.CreatedDirectories.Add(dirToCreate);
             }
         }
     }
+
 
     private static void IsolateMultiplayerSaves(DeploymentState state)
     {
@@ -376,11 +377,7 @@ public class DeploymentService
         var backupPath = Path.Combine(BackupRootDirectory, "Documents_Skyrim.ini");
         File.Copy(skyrimIni, backupPath, overwrite: true);
 
-        state.BackedUpFiles =
-        [
-            .. state.BackedUpFiles,
-            new BackupEntry { OriginalPath = skyrimIni, BackupPath = backupPath }
-        ];
+        state.BackedUpFiles.Add(new BackupEntry { OriginalPath = skyrimIni, BackupPath = backupPath });
 
         var lines = File.ReadAllLines(skyrimIni).ToList();
         bool replaced = false;
@@ -440,7 +437,7 @@ public class DeploymentService
         if (!File.Exists(customIni))
         {
             await File.WriteAllTextAsync(customIni, "[General]\r\nbAllowConsole=0\r\n\r\n[Archive]\r\nbInvalidateOlderFiles=1\r\n");
-            state.DeployedFiles = [.. state.DeployedFiles, customIni];
+            state.DeployedFiles.Add(customIni);
         }
 
         // 2. Deploy a blank console.swf so the console UI cannot render or accept commands
@@ -459,7 +456,7 @@ public class DeploymentService
                 0x40, 0x00, 0x00, 0x00
             ];
             await File.WriteAllBytesAsync(targetSwf, emptySwf);
-            state.DeployedFiles = [.. state.DeployedFiles, targetSwf];
+            state.DeployedFiles.Add(targetSwf);
         }
     }
 
@@ -509,9 +506,9 @@ public class DeploymentService
     private sealed class DeploymentState
     {
         public string SkyrimDirectory { get; set; } = string.Empty;
-        public string[] DeployedFiles { get; set; } = [];
-        public string[] CreatedDirectories { get; set; } = [];
-        public BackupEntry[] BackedUpFiles { get; set; } = [];
+        public List<string> DeployedFiles { get; set; } = [];
+        public List<string> CreatedDirectories { get; set; } = [];
+        public List<BackupEntry> BackedUpFiles { get; set; } = [];
         public bool SavesIsolated { get; set; }
     }
 

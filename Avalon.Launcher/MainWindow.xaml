@@ -223,6 +223,22 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="UpdateLauncherButton"
+                            Visibility="Collapsed"
+                            Content="UPDATE LAUNCHER"
+                            Click="UpdateLauncherButton_Click"
+                            Height="44"
+                            Padding="18,0"
+                            Background="#2869B5"
+                            BorderBrush="#70AFFF"
+                            BorderThickness="1"
+                            Foreground="White"
+                            FontWeight="Bold"
+                            FontSize="12"
+                            Margin="0,0,10,0"
+                            Cursor="Hand"
+                            ToolTip="Download and install the latest Avalon Launcher release"/>
+
                     <Button x:Name="UpdateButton"
                             Content="UPDATE"
                             Click="UpdateButton_Click"

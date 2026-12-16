@@ -9,7 +9,7 @@ public static class LauncherSettings
         "http://199.180.205.135/";
 
     public const string LauncherVersion =
-        "1.0.6";
+        "1.0.7";
 
     public const string ModpackName =
         "SkyrimTogether";
