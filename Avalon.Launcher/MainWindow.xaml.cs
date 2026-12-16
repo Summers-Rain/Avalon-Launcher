@@ -350,7 +350,7 @@ public partial class MainWindow : Window
             if (gameProc is not null)
             {
                 PauseLauncherMusic();
-                Hide();
+                WindowState = WindowState.Minimized;
                 await _deploymentService.WaitForGameExitAndCleanupAsync(gameProc);
                 RestoreCreationClubFiles(skyrimDir);
             }
@@ -377,12 +377,16 @@ public partial class MainWindow : Window
         }
         finally
         {
-            if (!IsVisible)
-            {
+                        if (!IsVisible)
                 Show();
-                ResumeLauncherMusicIfUnmuted();
-                Activate();
-            }
+            if (WindowState == WindowState.Minimized)
+                WindowState = WindowState.Normal;
+            Topmost = false;
+            IsHitTestVisible = true;
+            ReleaseCapture();
+            System.Windows.Input.Mouse.Capture(null);
+            ResumeLauncherMusicIfUnmuted();
+            Activate();
             UpdateButton.IsEnabled = true;
             PlayButton.IsEnabled = true;
             await CheckServerConnectionAsync();
@@ -680,6 +684,9 @@ public partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     private static extern int GetSystemMetrics(int nIndex);
+
+    [DllImport("user32.dll")]
+    private static extern bool ReleaseCapture();
 
     private static void ConfigureBorderlessFullscreen(string skyrimDir)
     {
