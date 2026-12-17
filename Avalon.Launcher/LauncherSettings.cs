@@ -9,13 +9,41 @@ public static class LauncherSettings
         "http://199.180.205.135/";
 
     public const string LauncherVersion =
-        "1.0.10";
+        "1.0.11";
 
     public const string ModpackName =
         "SkyrimTogether";
 
-    public const string ModpackVersion =
-        "1.0.0";
+    private static string InstalledVersionFilePath =>
+        Path.Combine(InstallDirectory, ".avalon_version.txt");
+
+    public static string ModpackVersion
+    {
+        get
+        {
+            try
+            {
+                if (File.Exists(InstalledVersionFilePath))
+                {
+                    var saved = File.ReadAllText(InstalledVersionFilePath).Trim();
+                    if (!string.IsNullOrWhiteSpace(saved)) return saved;
+                }
+            }
+            catch { }
+            return "Unknown";
+        }
+    }
+
+    public static void SaveModpackVersion(string version)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(version)) return;
+            Directory.CreateDirectory(InstallDirectory);
+            File.WriteAllText(InstalledVersionFilePath, version.Trim());
+        }
+        catch { }
+    }
 
     private static readonly string InstallDirConfigPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),

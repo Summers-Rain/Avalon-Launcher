@@ -72,16 +72,17 @@ public partial class MainWindow : Window
             if (quickExeCheck is not null && IsManifestAlreadyVerified(manifestFingerprint))
             {
                 SaveVerifiedManifest(manifestFingerprint);
-            DownloadStatusText.Text = "UP TO DATE";
-                InstallationStatusText.Text = "Ready to play";
-            PlayButton.IsEnabled = true;
-            UpdateButton.IsEnabled = true;
+                LauncherSettings.SaveModpackVersion(manifest.Version);
+                DownloadStatusText.Text = "UP TO DATE";
+                InstallationStatusText.Text = $"Ready to play (v{LauncherSettings.ModpackVersion})";
+                PlayButton.IsEnabled = true;
+                UpdateButton.IsEnabled = true;
                 InstallationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(112, 175, 255));
                 UpdateButton.Background = new SolidColorBrush(Color.FromRgb(35, 43, 58));
                 UpdateButton.BorderBrush = new SolidColorBrush(Color.FromRgb(61, 76, 102));
                 UpdateButton.Foreground = new SolidColorBrush(Color.FromRgb(220, 228, 240));
                 PlayButton.IsEnabled = true;
-            PlayButton.ToolTip = null;
+                PlayButton.ToolTip = null;
                 return;
             }
 
@@ -134,8 +135,9 @@ public partial class MainWindow : Window
             }
 
             SaveVerifiedManifest(manifestFingerprint);
+            LauncherSettings.SaveModpackVersion(manifest.Version);
             DownloadStatusText.Text = "UP TO DATE";
-            InstallationStatusText.Text = "Ready to play";
+            InstallationStatusText.Text = $"Ready to play (v{LauncherSettings.ModpackVersion})";
             PlayButton.IsEnabled = true;
             UpdateButton.IsEnabled = true;
             UpdateButton.Background = new SolidColorBrush(Color.FromRgb(35, 43, 58)); UpdateButton.BorderBrush = new SolidColorBrush(Color.FromRgb(61, 76, 102)); UpdateButton.Foreground = new SolidColorBrush(Color.FromRgb(220, 228, 240));
@@ -354,7 +356,8 @@ public partial class MainWindow : Window
                 DownloadProgressBar.Value = 100;
                 DownloadPercentText.Text = "100%";
                 SaveVerifiedManifest(ComputeManifestFingerprint(manifest));
-                InstallationStatusText.Text = "Up to date";
+                LauncherSettings.SaveModpackVersion(manifest.Version);
+                InstallationStatusText.Text = $"Up to date (v{LauncherSettings.ModpackVersion})";
                 UpdateButton.Background = new SolidColorBrush(Color.FromRgb(35, 43, 58)); UpdateButton.BorderBrush = new SolidColorBrush(Color.FromRgb(61, 76, 102)); UpdateButton.Foreground = new SolidColorBrush(Color.FromRgb(220, 228, 240));
                 InstallationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(112, 175, 255));
                 PlayButton.IsEnabled = true;
@@ -383,10 +386,11 @@ public partial class MainWindow : Window
             }
 
             SaveVerifiedManifest(ComputeManifestFingerprint(manifest));
+            LauncherSettings.SaveModpackVersion(manifest.Version);
             DownloadStatusText.Text = "UPDATE COMPLETE";
             DownloadProgressBar.Value = 100;
             DownloadPercentText.Text = "100%";
-            InstallationStatusText.Text = $"Installed (v{manifest.Version})";
+            InstallationStatusText.Text = $"Installed (v{LauncherSettings.ModpackVersion})";
             UpdateButton.Background = new SolidColorBrush(Color.FromRgb(35, 43, 58)); UpdateButton.BorderBrush = new SolidColorBrush(Color.FromRgb(61, 76, 102)); UpdateButton.Foreground = new SolidColorBrush(Color.FromRgb(220, 228, 240));
             InstallationStatusText.Foreground = new SolidColorBrush(Color.FromRgb(112, 175, 255));
             PlayButton.IsEnabled = true;
